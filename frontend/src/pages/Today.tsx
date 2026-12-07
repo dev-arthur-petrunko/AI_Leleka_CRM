@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, CheckSquare, Circle, Inbox, Sh
 import { api } from '../api';
 import { Card, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { t } from '../i18n';
+import { loadAnim } from '../theme';
 
 type Item = { kind: string; title: string; ref: { type: string; id: string } };
 const KIND_ICON: Record<string, typeof Inbox> = {
@@ -63,7 +64,6 @@ function Onboarding() {
     } catch { /* ignore */ }
     (async () => {
       try {
-        const { loadAnim } = await import('../theme');
         if (loadAnim() !== 'all') return;
         const { default: confetti } = await import('canvas-confetti');
         confetti({ particleCount: 70, spread: 100, origin: { y: 0.3 },

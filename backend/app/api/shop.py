@@ -27,16 +27,31 @@ def revenue(tenant_id: UUID = Depends(get_current_tenant),
     from sqlalchemy import Date, cast
 
     since = datetime.now(UTC) - timedelta(days=days)
-    rows = db.query(cast(Order.placed_at, Date).label("d"),
+    # placed_at може бути NULL (ручні замовлення) — тоді беремо created_at,
+    # інакше такі замовлення випадають з графіка і by_source.
+    when = func.coalesce(Order.placed_at, Order.created_at)
+    rows = db.query(cast(when, Date).label("d"),
                     func.sum(Order.total), func.count(Order.id)).filter(
-        Order.tenant_id == tenant_id, Order.placed_at >= since)\
+        Order.tenant_id == tenant_id, when >= since)\
         .group_by("d").order_by("d").all()
     paid = _paid(db.query(Order).filter(Order.tenant_id == tenant_id))
     total = paid.with_entities(func.sum(Order.total)).scalar() or 0
     cnt = paid.count()
     return {"by_day": [{"day": str(d), "total": float(t or 0), "count": c}
                        for d, t, c in rows],
+            "by_source": _by_source(db, tenant_id, since),
             "aov": round(float(total) / cnt, 2) if cnt else 0}
+
+
+def _by_source(db: Session, tenant_id: UUID, since) -> list[dict]:
+    """Выручка по каналам: где реально продаём (Prom/Rozetka/сайт/вручную)."""
+    when = func.coalesce(Order.placed_at, Order.created_at)
+    rows = db.query(Order.source, func.sum(Order.total), func.count(Order.id)).filter(
+        Order.tenant_id == tenant_id, when >= since,
+        Order.payment_status.in_(["paid", "partial"]),
+    ).group_by(Order.source).order_by(func.sum(Order.total).desc()).all()
+    return [{"source": s or "manual", "total": float(t or 0), "count": c}
+            for s, t, c in rows]
 
 
 @router.get("/ltv")

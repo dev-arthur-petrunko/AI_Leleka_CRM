@@ -20,8 +20,8 @@ import AutomationsPage from './pages/AutomationsPage';
 import BillingPage from './pages/BillingPage';
 import NotificationsPage from './pages/NotificationsPage';
 import logoMark from './assets/brand/logo-mark.png';
-import { login, token } from './api';
-import { applyTheme, loadMode, resolveTheme, saveMode, ThemeMode } from './theme';
+import { API_BASE, api, login, register, token } from './api';
+import { applyAnim, applyCelebration, applyTheme, loadAnim, loadMode, resolveTheme, saveMode, ThemeMode } from './theme';
 import { t } from './i18n';
 
 const NAV = [
@@ -86,8 +86,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     if (q.length < 2) return;
     const tm = setTimeout(async () => {
       try {
-        const { api: call } = await import('./api');
-        const r = await call<{ clients: any[]; deals: any[]; orders: any[] }>(
+        const r = await api<{ clients: any[]; deals: any[]; orders: any[] }>(
           `/search?q=${encodeURIComponent(q)}`);
         if (r) setRes({ clients: r.clients || [], deals: r.deals || [], orders: r.orders || [] });
       } catch { /* помилка пошуку — тихо ігноруємо, список лишається порожнім */ }
@@ -134,8 +133,7 @@ function Login() {
         await login(email, password, company, totp);
         try { localStorage.setItem('leleka.company', company); } catch { /* ignore */ }
       } else {
-        const { register: reg } = await import('./api');
-        await reg(email, password, ownerName || email, slug || email.split('@')[0]);
+        await register(email, password, ownerName || email, slug || email.split('@')[0]);
         try { localStorage.setItem('leleka.company', slug); } catch { /* ignore */ }
       }
       nav('/');
@@ -203,7 +201,6 @@ function Login() {
             onClick={async () => {
               setErr('');
               try {
-                const { API_BASE } = await import('./api');
                 const r = await fetch(`${API_BASE}/auth/confirm-email`, {
                   method: 'POST', headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ token: confirmTok.trim() }),
@@ -260,10 +257,10 @@ export default function App() {
   function setCollapsed(v: boolean) {
     setCollapsedState(v);
     try { localStorage.setItem('leleka.sidebar', v ? '1' : '0'); } catch { /* ignore */ }
-    import('./api').then(({ api }) => api('/auth/me/preferences', {
+    api('/auth/me/preferences', {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ preferences: { sidebar_collapsed: v } }),
-    }).catch(() => {}));
+    }).catch(() => {});
   }
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -275,12 +272,11 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const { api } = await import('./api');
         const safe = <T,>(p: Promise<T | null>): Promise<T | null> => p.catch(() => null);
-        const [tasks, convs, orders, integ, meResp, notifs] = await Promise.all([
+        const [tasks, convs, orders, integ, meResp] = await Promise.all([
           safe(api<any[]>('/tasks?status=open&limit=200')), safe(api<any[]>('/inbox/conversations?limit=100')),
           safe(api<{ items: any[] }>('/orders?status=new&limit=100')), safe(api<any[]>('/integrations')),
-          safe(api<any>('/auth/me')), safe(api<any[]>('/notifications')),
+          safe(api<any>('/auth/me')),
         ]);
         const now = Date.now();
         setBadges({
@@ -288,24 +284,33 @@ export default function App() {
           inbox: (convs || []).length,
           orders: (orders?.items || []).length,
           integrations: (integ || []).some((x: any) => x.status && x.status !== 'ok'),
-          notifications: (notifs || []).length,
         });
-      if (meResp) setMe(meResp);
-      try {
-        const { applyAnim } = await import('./theme');
-        const srv = (meResp as any)?.preferences?.animations;
-        if (srv === 'all' || srv === 'min' || srv === 'off') applyAnim(srv);
-        else {
-          const { loadAnim } = await import('./theme');
-          applyAnim(loadAnim());
-        }
-        const { applyCelebration } = await import('./theme');
-        const cel = (meResp as any)?.preferences?.celebration;
-        if (cel === 'full' || cel === 'compact') applyCelebration(cel);
-      } catch { /* ignore */ }
+        // непрочитані — окремий лічильник на сервері (гасне після /read)
+        try {
+          const u = await api<{ count: number }>('/notifications/unread');
+          setBadges((b) => ({ ...b, notifications: u?.count || 0 }));
+        } catch { /* ignore */ }
+        if (meResp) setMe(meResp);
+        try {
+          const srv = (meResp as any)?.preferences?.animations;
+          if (srv === 'all' || srv === 'min' || srv === 'off') applyAnim(srv);
+          else applyAnim(loadAnim());
+          const cel = (meResp as any)?.preferences?.celebration;
+          if (cel === 'full' || cel === 'compact') applyCelebration(cel);
+        } catch { /* ignore */ }
       } catch { /* без звʼязку бейджі лишаються порожніми */ }
     })();
   }, [loc.pathname]);
+  // бейдж сповіщень: опитуємо лічильник, щоб він гас/ріс без перезавантаження
+  useEffect(() => {
+    const tick = () => {
+      api<{ count: number }>('/notifications/unread')
+        .then((u) => setBadges((b) => ({ ...b, notifications: u?.count || 0 })))
+        .catch(() => {});
+    };
+    const id = window.setInterval(tick, 30000);
+    return () => window.clearInterval(id);
+  }, []);
   return (
     <>
       <div style={{ display: 'flex', minHeight: '100vh' }}>

@@ -312,7 +312,7 @@ Schedule-файл beat — в `/tmp` (битый файл в volume ронял �
 
 | Проверка | Итог |
 |---|---|
-| `pytest` (env как в CI) | 92 passed, 4 skipped |
+| `pytest` (env как в CI) | 95 passed, 4 skipped |
 | `ruff` / `compileall` / `tsc` / `vite build` / contrast 16/16 / snapshots 48/48 | чисто |
 | Изоляция: заказы/вхідні/інтеграції/повідомлення/пошук/види/тариф/audit + точечные | зелёные |
 | 39 статичных вызовов фронта ↔ роуты, shapes ответов, TODO/консолі | 1-в-1 |
@@ -334,6 +334,13 @@ fly-by, Recharts `isAnimationActive`, sun/moon + circle-reveal, машинка �
 tabs-slider, AI-дотс + hot-кільце, онбординг-100% один раз, лендинг
 reveal/float/лічильники, `--reduced`-снимки; снимки поймали React #310
 (хук после early-return в Onboarding — починено, снимки и есть регрессия).
+(8) убраны дубли статических/динамических импортов `api`/`theme`
+(варнинги чанкинга), поза headset на Вхідних/Сповіщеннях, бейдж
+сповіщень гаснет через `GET /notifications/unread` + `POST /notifications/read`
+(лічильник у Redis, а не порівняння секунд — нове в ту саму секунду тепер
+піднімає бейдж), додано `by_source` у `/analytics/shop/revenue` (канали
+продажів) і виправлено NULL `placed_at` (COALESCE з `created_at` — ручні
+замовлення більше не випадають з аналітики).
 
 ---
 

@@ -25,7 +25,9 @@ function sumCount(byDay: RevDay[]): number {
 export default function Analytics() {
   const [days, setDays] = useState('30');
   const rev = useQuery({
-    queryKey: ['rev', days], queryFn: () => api<{ by_day: RevDay[]; aov: number }>(`/analytics/shop/revenue?days=${days}`),
+    queryKey: ['rev', days],
+    queryFn: () => api<{ by_day: RevDay[]; by_source?: { source: string; total: number; count: number }[]; aov: number }>(
+      `/analytics/shop/revenue?days=${days}`),
   });
   const dash = useQuery({
     queryKey: ['dash'], queryFn: () => api<any>('/analytics/dashboard'), retry: false,
@@ -120,6 +122,8 @@ export default function Analytics() {
           )}
         </Card>
       </div>
+
+      <CardsSources bySource={rev.data.by_source || []} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))', gap: 14 }}>
         <Card>
@@ -339,6 +343,37 @@ function ChurnCard({ data, blocked }: { data?: any[]; blocked: boolean }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Канали продажів: скільки грошей і замовлень дає Prom/Rozetka/сайт. */
+function CardsSources({ bySource }: {
+  bySource: { source: string; total: number; count: number }[];
+}) {
+  if (bySource.length === 0) return null;
+  const max = Math.max(...bySource.map((x) => x.total), 1);
+  const sum = bySource.reduce((a, x) => a + x.total, 0) || 1;
+  return (
+    <Card>
+      <h3 style={{ marginTop: 0 }}>Канали продажів</h3>
+      {bySource.map((x) => (
+        <div key={x.source} style={{ marginBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, gap: 8 }}>
+            <span>{t('source.' + x.source) !== 'source.' + x.source ? t('source.' + x.source) : x.source}</span>
+            <span className="num">
+              <b>{Math.round(x.total).toLocaleString('uk-UA')} ₴</b>
+              <span style={{ color: 'var(--text-muted)' }}>
+                {' '}· {x.count} · {Math.round((x.total / sum) * 100)}%
+              </span>
+            </span>
+          </div>
+          <div style={{ height: 10, borderRadius: 5, background: 'var(--bg-hover)', marginTop: 4 }}>
+            <div style={{ width: `${Math.round((x.total / max) * 100)}%`, height: '100%',
+              borderRadius: 5, background: 'var(--primary)' }} />
+          </div>
+        </div>
+      ))}
+    </Card>
   );
 }
 

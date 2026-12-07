@@ -1,5 +1,6 @@
 import React from 'react';
 import poseHello from '../assets/brand/pose-hello.webp';
+import poseHeadset from '../assets/brand/pose-headset.webp';
 
 type P = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' };
 
@@ -75,14 +76,15 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title, hint, action, mascot = true }: {
+export function EmptyState({ title, hint, action, mascot = true, pose = 'hello' }: {
   title: string; hint?: string; action?: React.ReactNode; mascot?: boolean;
+  pose?: 'hello' | 'headset';
 }) {
   return (
     <div style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
       {mascot && (
-        <img src={poseHello} alt="" aria-hidden width={64} height={64}
-          className="sway" style={{ objectFit: 'contain' }} />
+        <img src={pose === 'headset' ? poseHeadset : poseHello} alt="" aria-hidden
+          width={64} height={64} className="sway" style={{ objectFit: 'contain' }} />
       )}
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginTop: 6 }}>{title}</div>
       {hint && <div style={{ fontSize: 13, marginTop: 4 }}>{hint}</div>}

@@ -38,7 +38,7 @@ export default function InboxPage() {
       <Card>
         <h3>Діалоги</h3>
         {convs.data.length === 0 && (
-          <EmptyState title="Порожньо" hint="Діалоги зʼявляться, коли клієнти напишуть боту."
+          <EmptyState pose="headset" title="Порожньо" hint="Діалоги зʼявляться, коли клієнти напишуть боту."
             action={<a href="/integrations">Підключити Telegram</a>} />
         )}
         {convs.data.map((c) => (
