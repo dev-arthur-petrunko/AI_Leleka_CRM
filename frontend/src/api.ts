@@ -110,3 +110,20 @@ export async function register(email: string, password: string, ownerName: strin
   localStorage.setItem('leleka-token', j.access_token);
   if (j.refresh_token) localStorage.setItem('leleka-refresh', j.refresh_token);
 }
+
+/** Вхід через Google: ID-токен з GIS → сервер перевіряє підпис/audience. */
+export async function googleLogin(idToken: string, company?: string): Promise<void> {
+  const r = await fetch(BASE + '/auth/google', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_token: idToken, slug: company?.trim() || null }),
+  });
+  if (!r.ok) {
+    let detail = '';
+    try { detail = (await r.json()).detail || ''; } catch { /* ignore */ }
+    if (r.status === 400) throw new Error('Email є у кількох компаніях — вкажіть компанію');
+    throw new Error(detail || `HTTP ${r.status}`);
+  }
+  const j = await r.json();
+  localStorage.setItem('leleka-token', j.access_token);
+  if (j.refresh_token) localStorage.setItem('leleka-refresh', j.refresh_token);
+}

@@ -3,7 +3,7 @@
 import pytest
 
 # без токена ці мають бути доступні...
-OPEN_OK = ["/health", "/auth/login"]
+OPEN_OK = ["/health", "/auth/login", "/auth/google"]
 # ...а ці — ні (401/405/422, але НЕ 200 з даними)
 REQUIRE_AUTH = ["/auth/me", "/clients", "/deals", "/tasks", "/analytics/kpi",
                 "/automations/logs", "/billing/current", "/integrations",

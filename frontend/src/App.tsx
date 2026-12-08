@@ -12,7 +12,8 @@ import Clients from './pages/Clients';
 import InboxPage from './pages/InboxPage';
 import TasksPage from './pages/TasksPage';
 // Recharts їде окремим чанком — аналітика вантажиться ліниво
-const Analytics = lazy(() => import('./pages/Analytics'));import IntegrationsPage from './pages/IntegrationsPage';
+const Analytics = lazy(() => import('./pages/Analytics'));
+import IntegrationsPage from './pages/IntegrationsPage';
 import SettingsPage from './pages/SettingsPage';
 import UiKit from './pages/UiKit';
 import PasswordPage from './pages/PasswordPage';
@@ -20,7 +21,7 @@ import AutomationsPage from './pages/AutomationsPage';
 import BillingPage from './pages/BillingPage';
 import NotificationsPage from './pages/NotificationsPage';
 import logoMark from './assets/brand/logo-mark.png';
-import { API_BASE, api, login, register, token } from './api';
+import { API_BASE, api, googleLogin, login, register, token } from './api';
 import { applyAnim, applyCelebration, applyTheme, loadAnim, loadMode, resolveTheme, saveMode, ThemeMode } from './theme';
 import { t } from './i18n';
 
@@ -125,6 +126,53 @@ function Login() {
   const [confirmTok, setConfirmTok] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Google Sign-In: конфіг із сервера; якщо GOOGLE_CLIENT_ID порожній — кнопки немає
+  const [gClientId, setGClientId] = useState('');
+  const gBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (mode !== 'login' || gClientId) return;
+    let dead = false;
+    fetch(`${API_BASE}/auth/google`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!dead && j?.enabled && j.client_id) setGClientId(j.client_id); })
+      .catch(() => { /* сервіс недоступний — просто без кнопки */ });
+    return () => { dead = true; };
+  }, [mode, gClientId]);
+  useEffect(() => {
+    if (!gClientId || mode !== 'login') return;
+    const w = window as unknown as { google?: { accounts?: { id?: any } } };
+    const render = () => {
+      const box = gBox.current;
+      if (!w.google?.accounts?.id || !box) return;
+      w.google.accounts.id.initialize({
+        client_id: gClientId,
+        callback: async (resp: { credential?: string }) => {
+          if (!resp.credential) return;
+          setErr('');
+          setBusy(true);
+          try {
+            await googleLogin(resp.credential, company);
+            try { localStorage.setItem('leleka.company', company); } catch { /* ignore */ }
+            nav('/');
+          } catch (e) {
+            setErr(e instanceof Error ? e.message : String(e));
+          } finally {
+            setBusy(false);
+          }
+        },
+      });
+      w.google.accounts.id.renderButton(box, {
+        theme: 'outline', size: 'large', text: 'signin_with', width: 300, locale: 'uk',
+      });
+    };
+    if (w.google?.accounts?.id) { render(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.defer = true;
+    s.onload = render;
+    document.head.appendChild(s);
+  }, [gClientId, mode, company, nav]);
   async function submit() {
     setErr('');
     setBusy(true);
@@ -187,6 +235,12 @@ function Login() {
         style={{ ...btnStyle, background: 'transparent', color: 'var(--link)', marginTop: 8 }}>
         {mode === 'login' ? 'Немає компанії? Зареєструватись' : 'Уже є акаунт? Увійти'}
       </button>
+      {mode === 'login' && gClientId && (
+        <div style={{ marginTop: 14, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', marginBottom: 8 }}>або</div>
+          <div ref={gBox} style={{ display: 'flex', justifyContent: 'center' }} />
+        </div>
+      )}
       {mode === 'register' && (
         <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           Після реєстрації підтвердіть пошту токеном з листа (24 год).

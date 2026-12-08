@@ -312,7 +312,7 @@ Schedule-файл beat — в `/tmp` (битый файл в volume ронял �
 
 | Проверка | Итог |
 |---|---|
-| `pytest` (env как в CI) | 95 passed, 4 skipped |
+| `pytest` (env как в CI) | 105 passed, 4 skipped |
 | `ruff` / `compileall` / `tsc` / `vite build` / contrast 16/16 / snapshots 48/48 | чисто |
 | Изоляция: заказы/вхідні/інтеграції/повідомлення/пошук/види/тариф/audit + точечные | зелёные |
 | 39 статичных вызовов фронта ↔ роуты, shapes ответов, TODO/консолі | 1-в-1 |
@@ -341,6 +341,14 @@ reveal/float/лічильники, `--reduced`-снимки; снимки пой
 піднімає бейдж), додано `by_source` у `/analytics/shop/revenue` (канали
 продажів) і виправлено NULL `placed_at` (COALESCE з `created_at` — ручні
 замовлення більше не випадають з аналітики).
+(9) Google Sign-In: `GET/POST /auth/google` (JWKS Google, RS256 + audience +
+issuer, `email_verified`, вхід лише для `email_confirmed` — закрито атаку
+«реєструєш жертву першим»), кнопка GIS на екрані входу (ховається без
+GOOGLE_CLIENT_ID), 9 тестів; аудит безпеки: bcrypt-заглушка в логіні
+(нема user-enumeration за часом), ліміт `/auth/refresh` 60/хв, `umask 077`
+у backup.sh, security-заголовки в Caddy (nosniff/DENY/HSTS/referrer, без
+CSP — зламав би GIS-iframe); перевірено: raw-SQL/SSRF/секрети/open-redirect/
+dangerous-call — чисто, `.env` не в трекінгу, CI має gitleaks + pip-audit.
 
 ---
 

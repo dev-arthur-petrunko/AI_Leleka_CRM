@@ -9,6 +9,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.deps import get_current_user, require_role
 from app.core.rate import limiter
 from app.core.security import (
@@ -16,6 +17,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    dummy_verify,
     hash_password,
     verify_password,
 )
@@ -211,7 +213,10 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(),
         if len(users) > 1:
             raise HTTPException(400, "Email є у кількох компаніях — вкажіть компанію")
         user = users[0] if users else None
-    if not user or not verify_password(form.password, user.password_hash):
+    if not user:
+        dummy_verify(form.password)  # вирівнюємо час відповіді (немає user-enumeration)
+        raise HTTPException(401, "Invalid credentials")
+    if not verify_password(form.password, user.password_hash):
         raise HTTPException(401, "Invalid credentials")
     _check_totp(user, (form.scopes and " ".join(form.scopes)) or "")
     user.last_login_at = datetime.now(UTC)
@@ -225,7 +230,8 @@ class RefreshIn(BaseModel):
 
 
 @router.post("/refresh", response_model=TokenOut)
-def refresh(data: RefreshIn, db: Session = Depends(get_db)):
+@limiter.limit("60/minute")
+def refresh(request: Request, data: RefreshIn, db: Session = Depends(get_db)):
     """Обмін refresh-токена (7 днів) на нову пару access+refresh."""
     from uuid import UUID
 
@@ -440,6 +446,103 @@ def telegram_link(data: TelegramIn, user: User = Depends(get_current_user),
     user.telegram_id = str(tg_user.get("id", ""))
     db.commit()
     return {"ok": True, "telegram_id": user.telegram_id}
+
+
+@router.get("/google")
+def google_status():
+    """Чи ввімкнено Google Sign-In і публічний client_id (він не є секретом)."""
+    return {"enabled": bool(settings.GOOGLE_CLIENT_ID),
+            "client_id": settings.GOOGLE_CLIENT_ID}
+
+
+class GoogleIn(BaseModel):
+    id_token: str
+    slug: str | None = None
+
+
+# JWKS Google кешуємо на годину: ключі ротуються, при невідомому kid
+# скидаємо кеш один раз і повторюємо перевірку.
+_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+_jwks_cache: dict = {"keys": None, "at": 0.0}
+
+
+def _google_keys(refresh: bool = False) -> list[dict]:
+    import time
+
+    import requests
+
+    if refresh or _jwks_cache["keys"] is None or time.time() - _jwks_cache["at"] > 3600:
+        resp = requests.get(_JWKS_URL, timeout=5)
+        resp.raise_for_status()
+        _jwks_cache["keys"] = resp.json().get("keys", [])
+        _jwks_cache["at"] = time.time()
+    return _jwks_cache["keys"]
+
+
+def _google_verify(id_token: str) -> dict:
+    """Перевірка ID-токена Google: підпис RS256 (JWKS), audience, issuer, exp.
+
+    Винесено окремо, щоб тести підміняли мережевий виклик.
+    """
+    from jose import jwk, jwt
+    from jose.exceptions import JWTError
+
+    try:
+        kid = jwt.get_unverified_header(id_token).get("kid")
+        key = next((k for k in _google_keys() if k.get("kid") == kid), None)
+        if key is None:  # ключі могли оновитися — один повтор із чистим кешем
+            key = next((k for k in _google_keys(refresh=True)
+                        if k.get("kid") == kid), None)
+        if key is None:
+            raise JWTError("unknown kid")
+        payload = jwt.decode(id_token, jwk.construct(key),
+                             algorithms=["RS256"],
+                             audience=settings.GOOGLE_CLIENT_ID)
+    except JWTError as e:
+        raise HTTPException(401, "Невалідний Google ID-токен") from e
+    if payload.get("iss") not in ("https://accounts.google.com",
+                                  "accounts.google.com"):
+        raise HTTPException(401, "Невалідний issuer токена")
+    return payload
+
+
+@router.post("/google")
+@limiter.limit("10/minute")
+def google_login(request: Request, data: GoogleIn,
+                 db: Session = Depends(get_db)):
+    """Вхід через Google (email-matching у межах компанії, як і парольний вхід).
+
+    Атака «реєструєш жертву з її поштою» закрита: вхід дозволений лише
+    для підтвердженої пошти (email_confirmed), а Google вимагає
+    email_verified=true зі свого боку.
+    """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(501, "Google-вхід не налаштовано (GOOGLE_CLIENT_ID)")
+    claims = _google_verify(data.id_token)
+    if claims.get("email_verified") not in (True, "true"):
+        raise HTTPException(403, "Google не підтвердив email")
+    email = (claims.get("email") or "").lower()
+    if not email:
+        raise HTTPException(401, "У токені немає email")
+    slug = (data.slug or "").strip() or None
+    if slug:
+        tenant = db.query(Tenant).filter(Tenant.slug == slug).first()
+        if not tenant:
+            raise HTTPException(401, "Invalid credentials")
+        user = db.query(User).filter(User.tenant_id == tenant.id,
+                                     User.email == email).first()
+    else:
+        users = db.query(User).filter(User.email == email).all()
+        if len(users) > 1:
+            raise HTTPException(400, "Email є у кількох компаніях — вкажіть компанію")
+        user = users[0] if users else None
+    if not user or not user.is_active:
+        raise HTTPException(401, "Invalid credentials")
+    if not user.email_confirmed:
+        raise HTTPException(403, "Підтвердіть пошту перш ніж входити через Google")
+    user.last_login_at = datetime.now(UTC)
+    db.commit()
+    return _tokens(user)
 
 
 @router.get("/me")

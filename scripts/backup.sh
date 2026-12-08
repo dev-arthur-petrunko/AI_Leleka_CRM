@@ -3,6 +3,8 @@
 #   0 3 * * * /opt/leleka/scripts/backup.sh >> /var/log/leleka-backup.log 2>&1
 # Змінні беруться з .env. Перевірка відновлення — розгорнути дамп у leleka_restore.
 set -eu
+# бекапи містять усі дані клієнтів — права 600 уже при створенні файлу
+umask 077
 : "${DB_USER:?}" "${DB_PASSWORD:?}" "${DB_NAME:?}"
 : "${BACKUP_DIR:=/var/backups/leleka}"
 mkdir -p "$BACKUP_DIR"

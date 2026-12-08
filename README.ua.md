@@ -33,7 +33,7 @@
 | 🤖 **Автоматизація та вебхуки** | Підписані вебхуки, тригерні сценарії, моніторинг «завислої» синхронізації |
 | 🔌 **Інтеграції** | Маркетплейс, Нова Пошта, фіскалізація, AI-аналітика — ключі зберігаються шифром Fernet |
 | 💳 **Білінг** | Тарифи за місце, рахунки LiqPay/Mono, платні фічі гейтяться на **API** (402), а не лише в UI |
-| 🔐 **Безпека за замовчуванням** | Ізоляція тенантів у кожному запиті, RBAC, 2FA, rate limiting, аудит-лог |
+| 🔐 **Безпека за замовчуванням** | Ізоляція тенантів у кожному запиті, RBAC, 2FA, rate limiting, аудит-лог, **вхід через Google** |
 | 🎨 **Доглянутий UI** | Теми світла/темна («Ранок / Вечір»), mobile-first, плавні анімації, `prefers-reduced-motion`, палітра Ctrl+K |
 
 ## 📸 Скриншоти
@@ -73,6 +73,7 @@ git clone https://github.com/dev-arthur-petrunko/AI_Leleka_CRM.git
 cd AI_Leleka_CRM
 cp backend/.env.example backend/.env
 # у .env вказати: SECRET_KEY (openssl rand -hex 32) і CREDENTIALS_KEY (Fernet generate_key)
+# опційно: GOOGLE_CLIENT_ID (Google Cloud Console → OAuth client ID) — вмикає вхід через Google
 docker compose up --build
 ```
 
@@ -107,7 +108,9 @@ Celery worker + beat, попереду Caddy. Бекапи: `scripts/backup.sh` 
 - **Секрети**: дефолтні ключі з репозиторію вважаються скомпрометованими; застосунок не стартує без міцного `SECRET_KEY`.
 - **Ключі інтеграцій**: шифруються Fernet і ніколи не повертаються через API.
 - **RBAC**: запис — owner/admin/manager, інтеграції та тарифи — тільки owner (з аудитом).
-- **Rate limiting**: 10/хв на `/auth/login`, Redis із фолбеком в пам'ять.
+- **Rate limiting**: 10/хв на `/auth/login` і `/auth/google`, 60/хв на `/auth/refresh`, Redis із фолбеком в пам'ять.
+- **Вхід через Google**: ID-токени перевіряє сервер (RS256 через JWKS Google, audience + issuer + `email_verified`), вхід лише для підтвердженої пошти — атака «зайняти акаунт першим» закрита.
+- **Загартовані відповіді**: security-заголовки (nosniff, frame-deny, HSTS, referrer), вирівнювання часу bcrypt у логіні (нема переліку акаунтів за часом).
 - **GDPR**: до AI-провайдерів потрапляють лише знеособлені дані; є endpoint видалення даних клієнта.
 
 ## 📚 Документація проєкту

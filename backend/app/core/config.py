@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     PLATFORM_LIQPAY_PRIVATE_KEY: str = ""
     PLATFORM_MONO_TOKEN: str = ""
 
+    # Google Sign-In (OAuth 2.0 ID-токен). Створити консоль: APIs & Services →
+    # Credentials → OAuth client ID (Web). Додати домен фронту в Authorized
+    # origins. Порожнє значення — кнопка «Увійти через Google» не показується.
+    GOOGLE_CLIENT_ID: str = ""
+
     # AI-шаблони листів клієнтам (services/messaging.py). Без ключа —
     # чесний локальний шаблон, MVP не падає. Модель — перевірте
     # актуальну назву на docs.claude.com, вони змінюються з часом.

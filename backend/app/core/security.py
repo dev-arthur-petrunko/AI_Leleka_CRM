@@ -23,6 +23,15 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(raw, hashed.encode("utf-8"))
 
 
+# Хеш-заглушка для парольного входу: bcrypt виконується завжди, навіть коли
+# email не знайдено — інакше за часом відповіді можна перелічувати акаунти.
+_DUMMY_HASH = "$2b$12$QZ2EYq/846mY714HwCaG7.L/p9zKTYxXC8x.6RYxKsA.r6XQpzFxu"
+
+
+def dummy_verify(plain: str) -> bool:
+    return verify_password(plain, _DUMMY_HASH)
+
+
 def create_access_token(sub: str, tenant_id: str, role: str,
                         token_version: int = 0) -> str:
     expire = datetime.now(UTC) + timedelta(

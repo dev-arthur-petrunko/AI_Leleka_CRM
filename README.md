@@ -33,7 +33,7 @@ AI-powered inbox and analytics in one place.**
 | 🤖 **Automations & webhooks** | Signed inbound webhooks, trigger-based workflows, stuck-sync monitoring |
 | 🔌 **Integrations** | Marketplace, Nova Poshta, fiscalization, AI analytics — credentials stored Fernet-encrypted |
 | 💳 **Billing** | Per-seat tariffs, LiqPay/Mono invoices, paid features gated on the **API** (402), not just in UI |
-| 🔐 **Security by default** | Tenant isolation on every query, RBAC, 2FA, rate limiting, audit trail |
+| 🔐 **Security by default** | Tenant isolation on every query, RBAC, 2FA, rate limiting, audit trail, **Sign-In with Google** |
 | 🎨 **Polished UI** | Light/dark (*Ранок / Вечір*) themes, mobile-first, smooth animations, `prefers-reduced-motion`, Ctrl+K palette |
 
 ## 📸 Screenshots
@@ -73,6 +73,7 @@ git clone https://github.com/dev-arthur-petrunko/AI_Leleka_CRM.git
 cd AI_Leleka_CRM
 cp backend/.env.example backend/.env
 # set in .env: SECRET_KEY (openssl rand -hex 32) and CREDENTIALS_KEY (Fernet generate_key)
+# optional: GOOGLE_CLIENT_ID (Google Cloud Console → OAuth client ID) enables Sign-In with Google
 docker compose up --build
 ```
 
@@ -107,7 +108,9 @@ Monitoring: optional `SENTRY_DSN`.
 - **Secrets**: default repo secrets are considered compromised; the app refuses to start without a strong `SECRET_KEY`.
 - **Credentials**: integration keys are Fernet-encrypted at rest and never returned by the API.
 - **RBAC**: writes for owner/admin/manager, integrations & tariffs for owner only (with audit).
-- **Rate limiting**: 10/min on `/auth/login`, Redis-backed with in-memory fallback.
+- **Rate limiting**: 10/min on `/auth/login` and `/auth/google`, 60/min on `/auth/refresh`, Redis-backed with in-memory fallback.
+- **Sign-In with Google**: ID tokens verified server-side (RS256 via Google JWKS, audience + issuer + `email_verified`), login only for confirmed emails — pre-registration hijack is blocked.
+- **Hardened responses**: security headers (nosniff, frame-deny, HSTS, referrer policy), timing-equalized password login (no account enumeration by response time).
 - **GDPR**: only anonymized data goes to AI providers; client data erasure endpoint included.
 
 ## 📚 Project docs
