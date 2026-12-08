@@ -1,43 +1,124 @@
-# AI Leleka CRM — SaaS для малого бізнесу України (FastAPI + PostgreSQL)
+<div align="center">
 
-План робіт агента: `docs/AGENT_PLAN.md` (фази 0–8). Памʼять: `CLAUDE.md`, навички `.claude/skills/`.
+# 🦩 AI Leleka CRM
 
-## Запуск (dev)
+**Multi-tenant SaaS CRM for small business in Ukraine — sales, orders, delivery,
+AI-powered inbox and analytics in one place.**
+
+[![CI](https://github.com/dev-arthur-petrunko/AI_Leleka_CRM/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-arthur-petrunko/AI_Leleka_CRM/actions/workflows/ci.yml)
+![tests](https://img.shields.io/badge/tests-95%20passed%20%2B%204%20skipped-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+**English** | [🇺🇦 Українська](README.ua.md)
+
+<img src="docs/screenshots/today-desktop.png" alt="AI Leleka CRM — Today screen" width="850">
+
+</div>
+
+---
+
+## ✨ Why Leleka
+
+| | |
+|---|---|
+| 📇 **Clients & deals** | Kanban with drag & drop, pipelines, tags, tasks with due dates and a daily *Today* dashboard |
+| 📦 **Orders & delivery** | Orders, items, payments, shipments & returns, Nova Poshta tracking, sources (Prom, Rozetka, website, manual) |
+| 📊 **Shop analytics** | Revenue by day **and by sales channel**, AOV, LTV, RFM, churn-risk list and forecast |
+| 💬 **Unified inbox** | Telegram bot dialogs flow straight to the manager's inbox with reply templates |
+| 🔔 **Smart notifications** | Bell with a server-side unread counter — badges go quiet once you read them |
+| 🤖 **Automations & webhooks** | Signed inbound webhooks, trigger-based workflows, stuck-sync monitoring |
+| 🔌 **Integrations** | Marketplace, Nova Poshta, fiscalization, AI analytics — credentials stored Fernet-encrypted |
+| 💳 **Billing** | Per-seat tariffs, LiqPay/Mono invoices, paid features gated on the **API** (402), not just in UI |
+| 🔐 **Security by default** | Tenant isolation on every query, RBAC, 2FA, rate limiting, audit trail |
+| 🎨 **Polished UI** | Light/dark (*Ранок / Вечір*) themes, mobile-first, smooth animations, `prefers-reduced-motion`, Ctrl+K palette |
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/today-dark.png" width="400" alt="Today — dark theme"><br><sub>Today · dark theme</sub></td>
+    <td align="center"><img src="docs/screenshots/deals-kanban.png" width="400" alt="Deals kanban"><br><sub>Deals kanban</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/orders.png" width="400" alt="Orders"><br><sub>Orders</sub></td>
+    <td align="center"><img src="docs/screenshots/clients.png" width="400" alt="Clients"><br><sub>Clients</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/analytics.png" width="400" alt="Analytics"><br><sub>Analytics · revenue & channels</sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="400" alt="Settings"><br><sub>Settings & tariffs</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/today-mobile.png" width="260" alt="Mobile"><br><sub>Mobile 390px</sub></td>
+  </tr>
+</table>
+
+## 🛠 Tech stack
+
+| Layer | Tech |
+|---|---|
+| **Backend** | FastAPI · Python 3.12 · SQLAlchemy · Alembic · Celery (worker + beat) |
+| **Data** | PostgreSQL 16 · Redis 7 (queues, caches, notification inbox) |
+| **Frontend** | React 18 · TypeScript · Vite · TanStack Query · Tailwind · Recharts |
+| **Bot** | aiogram 3 (Telegram) |
+| **Infra** | Docker Compose · Caddy (SPA/API routing by `Accept` header) · GitHub Actions CI |
+
+## 🚀 Quick start
+
 ```bash
+git clone https://github.com/dev-arthur-petrunko/AI_Leleka_CRM.git
+cd AI_Leleka_CRM
 cp backend/.env.example backend/.env
-# в .env вписати SECRET_KEY (openssl rand -hex 32) і CREDENTIALS_KEY (Fernet generate_key)
+# set in .env: SECRET_KEY (openssl rand -hex 32) and CREDENTIALS_KEY (Fernet generate_key)
 docker compose up --build
-# API: http://localhost:8000/docs
 ```
-Без Docker — ті ж змінні в env, далі `uvicorn app.main:app --reload` з `backend/`.
-Тести: `TEST_DATABASE_URL=... alembic upgrade head && pytest -q` з `backend/`.
 
-## Прод
-`docker-compose.prod.yml` (БД/Redis без зовнішніх портів, uvicorn/2 воркери, worker+beat, місце під Caddy).
-Бекап: `scripts/backup.sh` (cron 03:00). Моніторинг: `SENTRY_DSN` опційно.
+- **App:** http://localhost:8000 · **API docs:** http://localhost:8000/docs
+- Without Docker: export the same env vars, then `uvicorn app.main:app --reload` from `backend/`.
 
-## Безпека (критично)
-- Старі дефолтні секрети з репозиторію **скомпрометовані** (репо публічне): без `SECRET_KEY`≥32 app не стартує.
-- **Ротація на проді:** згенеруй новий `SECRET_KEY`, поклади в env сервера, перезапусти — усі старі токени миттєво стануть невалідними (це добре). Старе значення з історії git вважати зламаним назавжди.
-- Ключі інтеграцій у БД — тільки Fernet-шифровані (`encrypt_credentials` у upsert, GET їх не повертає).
-- RBAC: write — owner/admin/manager; інтеграції — owner/admin; upgrade тарифу — тільки owner (+audit).
-- Платні фічі (`ai_analytics`, `marketplace`, `novaposhta`, `fiscal`) гейтяться на API (402), не лише в UI.
-- Апгрейд тарифу: тільки owner; платний — рахунок (`billing_orders` pending) + інвойс LiqPay/Mono, план змінюється лише paid-вебхуком з перевіркою підпису. Без PLATFORM-ключів — 409.
-- Rate-limit: 10/хв на `/auth/login`. CORS — лише `FRONTEND_ORIGINS`.
-- Міграції: `backend/alembic/` підключено (`alembic revision --autogenerate`, `upgrade head`).
+## ✅ Tests & quality gates
 
-## Що вже є
-- SaaS-схема (30+ таблиць): tenants/users, clients/deals/tasks, integrations/webhook_events (підписані),
-  automation_*, analytics, billing_orders, feed_* + products, orders/order_items/payments/shipments/returns,
-  tags/custom/pipelines, conversations/messages/templates, sync_state/lead_forms
-- Routers: `/auth` (invite, 2FA, refresh, reset, telegram), `/clients` (+erase), `/deals`, `/tasks`,
-  `/webhooks` (підписані), `/automations`, `/analytics` + `/analytics/shop` (виручка, AOV, LTV, RFM, повернення, прогноз),
-  `/billing` (per-seat + вебхуки оплати), `/integrations`, `/feedhub`, `/orders`, `/inbox`, `/forms`, `/notifications`
-- Celery-воркер + beat (вебхуки, sync, НП-трекінг, stuck, білінг, фіди); cron-скрипти лишились CLI-обгортками
-- Превʼю `frontend-preview/` (таб-бар: Дашборд, Замовлення, Вхідні, Клієнти, Ще; чесний api.js без мовчазних моків)
-- React `frontend/` (glass, TanStack Query, Ctrl+K) + `bot/` (aiogram, потрібен BOT_TOKEN)
+```bash
+# backend (in container, same env as CI)
+docker compose exec -T -e DATABASE_URL=postgresql+psycopg2://leleka:leleka@db:5432/leleka_test \
+  api python -m pytest -q          # 95 passed, 4 skipped
+ruff check backend
 
-## Правила
-1. Каждый запрос к бизнес-таблицам: `WHERE tenant_id = current_tenant`
-2. `credentials` в integrations — только шифрованные (Fernet)
-3. В AI API — только знеособлені дані (GDPR)
+# frontend
+cd frontend && npm run build       # tsc + vite
+node scripts/check-contrast.mjs    # 16/16 color pairs pass
+python scripts/snapshots.py        # 24 UI regression screenshots
+```
+
+CI runs all of the above on every push — red never merges.
+
+## 🌐 Production
+
+`docker-compose.prod.yml`: DB/Redis without external ports, 2 uvicorn workers,
+Celery worker + beat, Caddy in front. Backups: `scripts/backup.sh` (cron 03:00, 14 rotations).
+Monitoring: optional `SENTRY_DSN`.
+
+## 🔐 Security highlights
+
+- **Tenant isolation**: every query against business tables carries `WHERE tenant_id = …` — enforced and tested.
+- **Secrets**: default repo secrets are considered compromised; the app refuses to start without a strong `SECRET_KEY`.
+- **Credentials**: integration keys are Fernet-encrypted at rest and never returned by the API.
+- **RBAC**: writes for owner/admin/manager, integrations & tariffs for owner only (with audit).
+- **Rate limiting**: 10/min on `/auth/login`, Redis-backed with in-memory fallback.
+- **GDPR**: only anonymized data goes to AI providers; client data erasure endpoint included.
+
+## 📚 Project docs
+
+- [`docs/AGENT_PLAN.md`](docs/AGENT_PLAN.md) — roadmap, phases 0–8, agent rules
+- [`docs/AGENT_PLAN_UI.md`](docs/AGENT_PLAN_UI.md) — UI phase
+- [`docs/brand.md`](docs/brand.md) — brand & mascot (leleka 🦩)
+- [`CLAUDE.md`](CLAUDE.md) — rules for AI agents working on this repo
+
+---
+
+<div align="center">
+<sub>Built by <a href="https://github.com/dev-arthur-petrunko">Arthur Petrunko</a> · arthurpetrunko@gmail.com</sub>
+</div>
